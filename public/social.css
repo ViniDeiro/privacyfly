@@ -1,0 +1,21 @@
+.story-section:not(:empty){margin:24px 0;min-width:0}
+.story-strip{display:flex;gap:16px;overflow:auto;padding:12px 0}
+.story-strip button{background:none;color:var(--ink);border:0;font:inherit;font-size:14px;cursor:pointer;min-width:80px;max-width:108px;overflow:hidden;text-overflow:ellipsis}
+.story-strip :is(img,video){display:block;margin:0 auto 6px;width:76px;height:76px;object-fit:cover;padding:3px;border-radius:50%;background:linear-gradient(135deg,#ffb44f,#ed3269,#8834bd)}
+.publish :is(img,video){height:112px;border-radius:14px}
+.story-view{width:min(94vw,450px);background:#17151b;color:white;border:none;border-radius:18px;padding:12px}
+.story-view::backdrop{background:#080611dc}
+.story-view div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.story-view :is(img,video){display:block;width:100%;height:70dvh;object-fit:contain;background:black}
+.story-view :is(a,button){font:inherit;color:white;background:none;border:0;cursor:pointer;padding:10px 4px}
+.story-view button:disabled{opacity:.4}
+.inbox{max-width:760px;margin:20px auto;overflow-wrap:anywhere}
+.inbox>a{display:block;padding:14px 0;border-bottom:1px solid var(--line)}
+.inbox>a div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.chatlog{height:46dvh;overflow:auto;padding:12px 0}
+.bubble{width:fit-content;max-width:82%;background:var(--bg);border:1px solid var(--line);padding:10px 14px;border-radius:16px 16px 16px 3px;margin:6px 0;white-space:pre-wrap}
+.bubble.sent{margin-left:auto;color:white;background:#733b58;border-radius:16px 16px 3px 16px}
+.bubble small{display:block;font-size:11px;opacity:.8;text-align:right}
+.inbox form{display:flex;gap:8px}
+.inbox input{flex:1;min-width:0}
+@media(max-width:720px){.pf-header .nav .actions{display:flex;flex-wrap:wrap;gap:5px}.pf-header .actions .btn{padding:8px;font-size:13px}.profile-details{min-width:0}}

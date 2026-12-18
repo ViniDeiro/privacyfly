@@ -8,13 +8,15 @@ Na pasta `privacy-fly`, execute `python3 -m http.server 8080 --directory public`
 
 Sem credenciais do Supabase, o site funciona em modo demonstrativo, com persistência local. Na página Entrar, selecione Administrador, Profissional ou Cliente. Não há login real no modo de demonstração, e nunca deve ser usado com dados privados ou reais.
 
-## Ativar banco e autenticação reais
+O projeto configurado em `public/config.js` já recebeu os dois scripts. Não os reaplique nesse banco. Execute `npm run dev` para testar em `http://localhost:3000`.
+
+## Configurar outro projeto Supabase
 
 1. Crie um projeto Supabase novo.
-2. Execute `supabase/schema.sql` no SQL Editor. O script cria tabelas e políticas de acesso (RLS), cadastro automático, visão pública de perfis aprovados e bucket de mídia.
+2. Execute `supabase/schema.sql` e depois `supabase/social.sql` no SQL Editor. Em instalações anteriores, verifique também se `lesson_progress` já existe antes de migrar. O script cria tabelas e políticas de acesso (RLS), cadastro automático, visão pública de perfis aprovados e bucket de mídia.
 3. Edite `public/config.js` com a URL do projeto e a chave pública publishable/anon. **Nunca use a chave service_role no navegador.**
 4. Ative confirmação de e-mail e configure Site URL e Redirect URLs nas configurações de Auth, inclusive a URL de produção e o redirecionamento de recuperação. Configure um provedor SMTP de produção.
-5. Cadastre uma conta normal e confirme seu e-mail. No SQL Editor, use o UUID real da conta para promovê-la a admin conforme o comentário ao final do schema. Não disponibilize cadastro de administradores no site público.
+5. Execute `supabase/admin_signup.sql` uma única vez em projetos novos após o esquema base. No projeto atual o cadastro administrativo por convite já está ativo. Para emitir outro convite, gere um código aleatório de 32 caracteres hexadecimais e insira apenas seu hash com `insert into public.admin_invites(digest) values(sha256(convert_to('CODIGO','UTF8')));` em uma conexão administrativa parametrizada. O convite vence em sete dias e é consumido na criação da conta, antes da confirmação do e-mail.
 6. Cadastre uma conta profissional, crie o perfil, envie uma mídia de teste e valide aprovação e bloqueio no painel administrativo. Verifique que uma conta cliente não pode ler transações ou alterar funções.
 
 ## Publicar na Vercel
@@ -33,9 +35,17 @@ Sem credenciais do Supabase, o site funciona em modo demonstrativo, com persist�
 
 ## Limitações e checklist antes de produção
 
-- A infraestrutura Supabase não está provisionada nem testada com credenciais reais neste ambiente. Valide o schema em projeto de homologação e execute testes de RLS antes de liberar o site.
+- O banco configurado foi testado com contas temporárias. Antes de publicar, valide a entrega dos e-mails, o fluxo de recuperação e o envio de mídia no domínio final.
 - Arquivos são armazenados em bucket privado, com leitura autorizada para o dono, administrador ou perfil aprovado e URLs temporárias. Links já emitidos permanecem válidos por até 10 minutos. Implemente limpeza de arquivos órfãos e rotina de retenção antes de produção. O teste de upload pelo navegador da prévia não foi concluído; valide fotos e vídeos no Supabase antes do lançamento.
 - Os seis retratos dos perfis fictícios foram gerados para a demonstração. Eles não representam prestadoras reais.
 - Visualizações são estimativas, sem deduplicação ou proteção antifraude. Clientes ativos significa contas habilitadas, não usuários online.
 - Após revisão de segurança, adicione CSP, monitoramento, limites de requisições, auditoria, termos e política de privacidade revisados.
 - Confirme consentimento e direitos autorais de portfólio e proíba conteúdo ilícito/sexual explícito.
+
+## Stories e conversas
+
+Na demonstração, use somente dados fictícios. As mensagens e os stories ficam no armazenamento local do navegador e podem ser lidos por quem tiver acesso a ele. Alterne entre as contas de demonstração usando Sair e Entrar.
+
+- No painel profissional, abra Stories e publique uma foto ou vídeo do portfólio aprovado. O story aparece no catálogo e no perfil por 24 horas. Para removê-lo antes, abra o story e toque em Excluir. A expiração oculta o registro sem apagar a mídia original ou excluir a linha no Supabase.
+- Entre como cliente, abra o perfil e toque em Conversar. A profissional pode abrir Chat no painel e responder. A caixa de entrada e a conversa aberta consultam novidades a cada quatro segundos. O histórico carrega 50 mensagens por vez.
+- Em homologação, confirme com duas contas e um terceiro usuário que somente os participantes conseguem ler a conversa, que a profissional só responde após o primeiro contato e que perfis bloqueados não podem publicar ou receber novas mensagens. Verifique também a expiração e a remoção da mídia do portfólio.

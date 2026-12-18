@@ -27,6 +27,20 @@ begin
 end $$;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.create_account();
 
+create table public.lesson_progress (
+ user_id uuid not null default auth.uid() references public.accounts on delete cascade,
+ id text not null check(id in ('privacy','consent','fraud')),
+ points integer not null default 10,
+ date timestamptz not null default now(),
+ primary key(user_id,id)
+);
+alter table public.lesson_progress enable row level security;
+revoke all on public.lesson_progress from public,anon,authenticated;
+grant select,insert(id) on public.lesson_progress to authenticated;
+create policy own_progress on public.lesson_progress for all to authenticated
+ using(user_id=auth.uid() and public.privacyfly_role() is not null)
+ with check(user_id=auth.uid() and public.privacyfly_role() is not null);
+
 alter table public.accounts enable row level security;
 alter table public.profiles enable row level security;
 alter table public.favorites enable row level security;
