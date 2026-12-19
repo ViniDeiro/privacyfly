@@ -42,6 +42,12 @@ O projeto configurado em `public/config.js` já recebeu os dois scripts. Não os
 - Após revisão de segurança, adicione CSP, monitoramento, limites de requisições, auditoria, termos e política de privacidade revisados.
 - Confirme consentimento e direitos autorais de portfólio e proíba conteúdo ilícito/sexual explícito.
 
+## Catálogo e avaliações
+
+Após os scripts de base, aplique `supabase/directory.sql` uma vez em novos projetos. O banco atual já recebeu essa migração. A área administrativa de revisão do perfil permite marcar um vídeo como revisado e publicar ou ocultar comentários. A marca indica revisão humana do vídeo, sem comprovar identidade. O indicador de atividade usa os últimos dois minutos. Cada cliente pode avaliar uma vez por perfil após uma conversa com resposta.
+
+As imagens de exemplo vêm de `public/assets`. Os seis perfis ilustrativos de `samples` são separados das contas reais e os stories de amostra expiram 24 horas após o horário fixado em `created_at`. Para retirar os exemplos do catálogo, remova a inclusão de `samples` em `directory()`.
+
 ## Stories e conversas
 
 Na demonstração, use somente dados fictícios. As mensagens e os stories ficam no armazenamento local do navegador e podem ser lidos por quem tiver acesso a ele. Alterne entre as contas de demonstração usando Sair e Entrar.

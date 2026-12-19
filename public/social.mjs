@@ -66,7 +66,7 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
        (professional?'Quando um cliente escrever, a conversa aparecerá aqui.':'Abra um perfil e toque em Conversar. <a href="#/">Explorar perfis</a>')
       return
      }
-     const name=professional?list.find(m=>m.peer===peer)?.display_name:profiles.find(p=>p.user_id===peer)?.name
+     const name=professional?list.find(m=>m.peer===peer)?.display_name:profiles.find(p=>!p.sample&&p.user_id===peer)?.name
      if(!name){pane.textContent='Conversa indisponível.';return}
      pane.innerHTML=`<a href="#/chat">‹ Todas as conversas</a><h3>${esc(name)}</h3>
       <button hidden class="earlier">Mensagens anteriores</button>
@@ -105,19 +105,24 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
   const section=document.createElement('section')
   section.className='story-section'
   if(box)box.append(section)
-  else if(r==='/')root.querySelector('.pf-intro')?.after(section)
-  else root.querySelector('.profile-details')?.append(section)
+  else if(r==='/')root.querySelector('.finder')?.after(section)
+  else root.querySelector('#person-stories')?.append(section)
   if(!section.isConnected)return
   let items=[]
   const preview=m=>m.type==='video'?`<video muted playsinline preload="metadata" src="${esc(mediaURL(m.url))}"></video>`:`<img alt="" src="${esc(mediaURL(m.url))}">`
   async function update(){
    const rows=live?await rest('stories','select=*&order=created_at.asc'):read('stories')
    if(stopped)return
-   items=activeStories(rows,profiles,live).filter(s=>!box?r==='/'||r==='/profile/'+s.p.id:s.p===mine)
+   const examples=profiles.filter(p=>p.sample).map(p=>({profile_id:p.id,url:p.photo,created_at:p.created_at}))
+   items=activeStories([...rows,...examples],profiles,live).filter(s=>!box?r==='/'||r==='/profile/'+s.p.id:s.p===mine)
    const people=[...new Set(items.map(s=>s.p))]
-   section.innerHTML=people.length||box||professional?`<div class="row"><h2>Stories</h2>${professional&&!box?'<a class="btn secondary small" href="#/stories">+ Publicar</a>':''}</div>
+   section.innerHTML=people.length||box||professional?`<div class="row"><h2>Stories</h2>${items.some(s=>s.p.sample)?'<small>Exemplos ilustrativos</small>':''}${professional&&!box?'<a class="btn secondary small" href="#/stories">+ Publicar</a>':''}</div>
     <div class="story-strip">${people.map(p=>`<button>${preview(items.find(s=>s.p===p).media)}${esc(p.name.split(' ')[0])}</button>`).join('')}</div>`:''
-   section.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>view(items.filter(s=>s.p===people[i])))
+   section.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+    const group=items.filter(s=>people[i].sample?s.p.sample:s.p===people[i])
+    const start=group.findIndex(s=>s.p===people[i])
+    view([...group.slice(start),...group.slice(0,start)])
+   })
    if(box&&professional){
     const choices=mine?portfolio(mine,live):[]
     section.insertAdjacentHTML('beforeend',`<p>Escolha uma foto ou vídeo aprovado para exibir por 24 horas.</p>
@@ -141,7 +146,20 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
    const d=dialog=document.createElement('dialog')
    d.className='story-view'
    document.body.append(d)
-   let index=0,next,expiry
+   let index=0,next,expiry,startX
+   d.addEventListener('touchstart',e=>{startX=e.touches[0].clientX},{passive:true})
+   d.addEventListener('touchend',e=>{
+    if(e.target.closest('video')||startX==null)return
+    const distance=e.changedTouches[0].clientX-startX
+    startX=null
+    if(distance < -55)show(index+1)
+    if(distance > 55&&index>0)show(index-1)
+   })
+   d.addEventListener('keydown',e=>{
+    if(e.target.closest('video'))return
+    if(e.key==='ArrowLeft'&&index>0)show(index-1)
+    if(e.key==='ArrowRight')show(index+1)
+   })
    d.onclose=()=>{clearTimeout(next);clearTimeout(expiry);d.remove()}
    function show(i){
     clearTimeout(next);clearTimeout(expiry)
@@ -151,14 +169,20 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
     const left=Date.parse(s.created_at)+day-Date.now()
     if(left<=0)return show(i+1)
     expiry=setTimeout(()=>show(i+1),left)
-    d.innerHTML=`<div><a href="#/profile/${esc(s.p.id)}">${esc(s.p.name)}</a> ${i+1}/${group.length}<button aria-label="Fechar">×</button></div>
+    d.classList.toggle('example',!!s.p.sample)
+    d.innerHTML=`<div class="story-track" aria-hidden="true">${group.map((_,n)=>`<span class="${n<i?'done':n===i?'playing':''}"></span>`).join('')}</div><div><a href="#/profile/${esc(s.p.id)}">${esc(s.p.name)}${s.p.sample?' · Demo':''}</a> ${i+1}/${group.length}<button aria-label="Fechar">×</button></div>
      ${s.media.type==='video'?`<video controls autoplay playsinline src="${esc(mediaURL(s.url))}"></video>`:preview(s.media)}
-     <div><button ${i?'':'disabled'}>‹ Anterior</button>${s.p===mine?'<button class="remove">Excluir</button>':current?.role==='client'?`<a href="#/chat/${esc(s.p.user_id)}">Conversar</a>`:''}<button>Próximo ›</button></div>`
+     <div><button ${i?'':'disabled'}>‹ Anterior</button>${s.p.sample?'Demonstração':s.p===mine?'<button class="remove">Excluir</button>':current?.role==='client'?`<a href="#/chat/${esc(s.p.user_id)}">Conversar</a>`:''}<button>Próximo ›</button></div>`
     d.querySelector('button').onclick=()=>d.close()
     d.querySelector('div:last-child button').onclick=()=>show(i-1)
     d.lastElementChild.lastElementChild.onclick=()=>show(i+1)
     const video=d.querySelector('video')
-    if(video)video.onended=()=>show(i+1)
+    d.querySelector('a').onclick=()=>d.close()
+    if(video){
+     const track=d.querySelector('.playing')
+     video.ontimeupdate=()=>{if(video.duration)track.style.setProperty('--progress',(100*video.currentTime/video.duration)+'%')}
+     video.onended=()=>show(i+1)
+    }
     else next=setTimeout(()=>show(i+1),6500)
     const remove=d.querySelector('.remove')
     if(remove)remove.onclick=async()=>{
