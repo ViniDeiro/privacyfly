@@ -1,3 +1,14 @@
+// Place a strip at a row boundary. Never repeat a creator within the interleaved strips.
+export function storyLayout(count,creators,columns){
+ if(!count||!creators)return []
+ const step=columns===1?(count<=4?2:count<=12?3:4):columns*(count>columns*4?2:1)
+ const slots=Math.min(Math.max(1,Math.floor((count-1)/step)),Math.max(1,Math.floor(creators/3)))
+ return Array.from({length:slots},(_,i)=>({
+  after:Math.min(count,Math.max(step,Math.round(Math.ceil(count/columns)*(i+1)/(slots+1))*columns)),
+  start:Math.floor(i*creators/slots),
+  end:Math.floor((i+1)*creators/slots)
+ }))
+}
 const day=86400000
 const read=key=>JSON.parse(localStorage.getItem('pf-'+key)||'[]')
 const write=(key,data)=>localStorage.setItem('pf-'+key,JSON.stringify(data))
@@ -7,7 +18,7 @@ export function conversation(rows,me,peer){
 }
 export function portfolio(p,live){
  const cover=p.photo||(!live&&/^p[0-5]$/.test(p.id)?'assets/portrait-'+p.id.slice(1)+'.jpg':'')
- return [...(cover?[{url:cover}]:[]),...(p.media||[]).filter(m=>!m.cardOnly)]
+ return [...(cover?[{url:cover}]:[]),...(p.media||[]).filter(m=>!m.cardOnly&&m.type!=='audio')]
 }
 export function activeStories(rows,profiles,live,now=Date.now()){
  return rows.flatMap(row=>{
@@ -57,11 +68,11 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
  const professional=current?.role==='professional'
  const post=data=>({method:'POST',body:JSON.stringify(data)})
  const rpc=(name,args={})=>rest('rpc/'+name,'',post(args))
- let stopped=false,timer,dialog
+ let stopped=false,timer,dialog,observer
  const fail=e=>{if(!stopped)toast(e.message)}
  if(r.startsWith('/chat')&&box) chat()
  else if(r==='/'||r.startsWith('/profile/')||r==='/stories') stories()
- return ()=>{stopped=true;clearTimeout(timer);dialog?.close()}
+ return ()=>{stopped=true;observer?.disconnect();clearTimeout(timer);dialog?.close()}
 
  function chat(){
   const peer=r.split('/')[2]
@@ -158,6 +169,7 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
   else if(r==='/')root.querySelector('.finder')?.after(section)
   else root.querySelector('#person-stories')?.append(section)
   if(!section.isConnected)return
+  const grid=r==='/'?root.querySelector('#catalogo .featured-grid'):null
   let items=[]
   const preview=m=>m.type==='video'?`<video muted playsinline preload="metadata" src="${esc(mediaURL(m.url))}"></video>`:`<img alt="" src="${esc(mediaURL(m.url))}">`
   async function update(){
@@ -168,11 +180,35 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
    const people=[...new Set(items.map(s=>s.p))]
    section.innerHTML=people.length||box||professional?`<div class="row"><h2>Stories</h2>${items.some(s=>s.p.sample)?'<small>Exemplos ilustrativos</small>':''}${professional&&!box?'<a class="btn secondary small" href="#/stories">+ Publicar</a>':''}</div>
     <div class="story-strip">${people.map(p=>`<button>${preview(items.find(s=>s.p===p).media)}${esc(p.name.split(' ')[0])}</button>`).join('')}</div>`:''
-   section.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
-    const group=items.filter(s=>people[i].sample?s.p.sample:s.p===people[i])
-    const start=group.findIndex(s=>s.p===people[i])
+   const openPerson=p=>{
+    const group=items.filter(s=>p.sample?s.p.sample:s.p===p)
+    const start=group.findIndex(s=>s.p===p)
     view([...group.slice(start),...group.slice(0,start)])
-   })
+   }
+   section.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>openPerson(people[i]))
+   if(grid){
+    const cards=[...grid.querySelectorAll('.fly-card')]
+    const paint=()=>{
+     const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+     const signature=JSON.stringify([columns,items.map(s=>[s.id,s.p.id,s.url])])
+     if(signature===grid.dataset.storySignature)return
+     grid.dataset.storySignature=signature
+     grid.querySelectorAll('.story-break').forEach(el=>el.remove())
+     for(const block of storyLayout(cards.length,people.length,columns)){
+      const row=document.createElement('section')
+      const group=people.slice(block.start,block.end)
+      row.className='story-break'
+      row.innerHTML=`<div class="row"><h3>Stories</h3>${group.some(p=>p.sample)?'<small>Inclui demonstrações</small>':''}</div>
+       <div class="reel-list">${group.map(p=>`<button type="button" aria-label="Ver stories de ${esc(p.name)}">${preview(items.find(s=>s.p===p).media)}<span>${esc(p.name.split(' ')[0])}</span></button>`).join('')}</div>`
+      row.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>openPerson(group[i]))
+      cards[block.after-1].after(row)
+     }
+    }
+    paint()
+    observer?.disconnect()
+    observer=new ResizeObserver(paint)
+    observer.observe(grid)
+   }
    if(box&&professional){
     const choices=mine?portfolio(mine,live):[]
     section.insertAdjacentHTML('beforeend',`<p>Escolha uma foto ou vídeo aprovado para exibir por 24 horas.</p>

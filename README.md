@@ -42,6 +42,12 @@ O projeto configurado em `public/config.js` já recebeu os dois scripts. Não os
 - Após revisão de segurança, adicione CSP, monitoramento, limites de requisições, auditoria, termos e política de privacidade revisados.
 - Confirme consentimento e direitos autorais de portfólio e proíba conteúdo ilícito/sexual explícito.
 
+## Vitrine
+
+O painel controla o destaque, sem cobrança automática. A página inicial distribui stories da seleção entre as linhas de destaques e depois mostra os cartões comuns. Ambos levam ao mesmo perfil. Sem anúncios reais, três exemplos ilustram cada formato.
+
+Após configurar o portfólio, execute `supabase/voice.sql` para habilitar a apresentação opcional por áudio. A mídia segue a revisão do portfólio.
+
 ## Horários e filtros
 
 Aplique `supabase/availability.sql` após `discovery.sql` em projetos novos. O banco atual já recebeu a migração. Em Minha área → Meu cartão, cada profissional define o fuso e, por dia, escolhe entre fechado, 24 horas ou um intervalo, inclusive pela madrugada. A pausa de retorno prevalece sobre a agenda. Perfis sem agenda não aparecem no filtro Disponível agora.

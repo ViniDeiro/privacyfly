@@ -27,7 +27,7 @@ export function countdown(value,now=Date.now()){
  return 'Volto em '+(hours?duration(hours*60):mins+' min')
 }
 export function photos(p){
- const all=[...new Set([p.photo,...(p.media||[]).filter(m=>m.type!=='video').map(m=>m.url)].filter(Boolean))]
+ const all=[...new Set([p.photo,...(p.media||[]).filter(m=>m.type!=='video'&&m.type!=='audio').map(m=>m.url)].filter(Boolean))]
  const chosen=(p.card_photos||[]).filter(url=>all.includes(url))
  return chosen.length?chosen:all
 }
@@ -44,7 +44,7 @@ export function profileInfo(p){
 export function listing(p,mediaURL,current,favorite){
  const items=photos(p),path='#/profile/'+esc(p.id)
  const media=p.media||[],videos=media.filter(m=>m.type==='video').length
- const count=new Set([p.photo,...media.filter(m=>!m.cardOnly&&m.type!=='video').map(m=>m.url)].filter(Boolean)).size
+ const count=new Set([p.photo,...media.filter(m=>!m.cardOnly&&m.type!=='video'&&m.type!=='audio').map(m=>m.url)].filter(Boolean)).size
  const first=prices(p)[0],place=placeLabel(p.card_place),city=cityLabel(p.card_city)
  const chat=current&&current.role!=='client'?path:current?'#/chat/'+esc(p.user_id):'#/login'
  const stat=(section,n,one,many)=>`<a href="${path}" data-section="${section}"><strong>${n}</strong>${n===1?one:many}</a>`
@@ -74,6 +74,33 @@ export function listing(p,mediaURL,current,favorite){
  <div><p>${esc(p.bio)}</p><a href="${path}">Ver perfil</a></div></div></section>
  <div class="fly-actions"><a href="${chat}" ${!current?`data-chat-target="${esc(p.user_id)}"`:''}>${icon('chat')}${current&&current.role!=='client'?'Ver perfil':p.sample?'Testar chat':'Conversar'}</a>
  <button type="button" data-expand aria-expanded="false">${icon('eye')}Ver mais</button></div></article>`
+}
+export function compactListing(p,mediaURL,current,favorite){
+ const path='#/profile/'+esc(p.id)
+ const image=photos(p)[0]
+ const rates=prices(p).sort((a,b)=>a.amount-b.amount||a.minutes-b.minutes)
+ const place=placeLabel(p.card_place)
+ const audio=p.media?.find(m=>m.type==='audio')
+ const video=p.media?.some(m=>m.type==='video')
+ const chat=current&&current.role!=='client'?path:current?'#/chat/'+esc(p.user_id):'#/login'
+ return `<article class="fly-card standard-card">
+ <a class="fly-image" href="${path}" aria-label="Ver perfil de ${esc(p.name)}">${image?`<img loading="lazy" src="${esc(mediaURL(image))}" alt="${esc(p.name)}">`:'Sem foto'}
+ ${p.sample?'<small>Demonstração</small>':''}</a>
+ <div class="standard-info">
+ <small>${esc(p.card_title||p.category)}</small>
+ <div class="standard-title"><a href="${path}">${esc(p.name)}</a>${p.sample?'':`<button type="button" data-fav="${esc(p.id)}" aria-label="Favoritar ${esc(p.name)}" aria-pressed="${favorite}">${icon('heart')}</button>`}</div>
+ ${audio?`<label>Ouça minha voz<audio controls preload="none" src="${esc(mediaURL(audio.url))}"></audio></label>`:''}
+ <p>${esc(p.bio)}</p>
+ ${rates.length?`<details><summary>A partir de <b>${money(rates[0].amount)} ${icon('down')}</b>${duration(rates[0].minutes)}</summary><div class="fly-prices">${priceRows(p)}</div></details>`:''}
+ <a href="${path}" data-section="ratings">${icon('star')} Ver avaliações</a>
+ <div class="facts">${p.card_age?`<span>${icon('age')} ${esc(p.card_age)} anos</span>`:''}
+ ${place?`<span>${icon('home')} ${place}</span>`:''}
+ <span>${icon('pin')} ${esc(p.district||p.city)}</span></div>
+ ${video?`<a href="${path}" data-section="presentation">${icon('video')} Ver vídeo</a>`:''}
+ ${clock(p)}
+ </div>
+ <div class="fly-actions">${current&&current.role!=='client'?'':`<a href="${chat}" ${current?'':`data-chat-target="${esc(p.user_id)}"`}>${icon('chat')}${current&&current.role!=='client'?'Ver perfil':p.sample?'Testar chat':'Conversar'}</a>`}
+ <a href="${path}">${icon('eye')}Ver perfil</a></div></article>`
 }
 function move(card,delta){
  const images=card.querySelectorAll('.fly-image img'),last=Math.max(1,images.length)
