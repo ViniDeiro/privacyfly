@@ -78,10 +78,10 @@ async function allRows(table,order='id'){
   if(page.length<500)return rows
  }
 }
-async function fetchData(){if(!live){current=db.users.find(x=>x.id===session?.id);return}try{await renewSession()}catch{session=null;save()}current=null;if(session?.access_token){try{const u=await api('/auth/v1/user');current=(await rest('accounts','id=eq.'+u.id+'&select=*'))[0];if(!current?.active){session=null;current=null;save()}}catch{session=null;save()}}db.profiles=await rest('public_profiles','select=*&order=featured.desc,name.asc');db.users=[];db.transactions=[];db.favorites=[];db.progress=[];if(current){db.progress=await rest('lesson_progress','select=id,points,date&order=date.asc');db.favorites=await rest('favorites','select=*&user_id=eq.'+current.id);if(current.role==='professional'){const mine=await rest('profiles','user_id=eq.'+current.id+'&select=*');if(mine.length){
- const [schedule]=await rest('my_card_return','select=returns_at')
+async function fetchData(){if(!live){current=db.users.find(x=>x.id===session?.id);return}try{await renewSession()}catch{session=null;save()}current=null;if(session?.access_token){try{const u=await api('/auth/v1/user');current=(await rest('accounts','id=eq.'+u.id+'&select=*'))[0];if(!current?.active){session=null;current=null;save()}}catch{session=null;save()}}db.profiles=await allRows('public_profiles','featured.desc,name.asc,id');db.users=[];db.transactions=[];db.favorites=[];db.progress=[];if(current){db.progress=await rest('lesson_progress','select=id,points,date&order=date.asc');db.favorites=await rest('favorites','select=*&user_id=eq.'+current.id);if(current.role==='professional'){const mine=await rest('profiles','user_id=eq.'+current.id+'&select=*');if(mine.length){
+ const [schedule]=await rest('my_card_return','select=returns_at,work_hours,work_zone')
  const published=db.profiles.find(p=>p.user_id===current.id)
- mine[0]={...published,...mine[0],returns_at:schedule?.returns_at}
+ mine[0]={...published,...mine[0],...schedule}
 }db.profiles=[...db.profiles.filter(p=>p.user_id!==current.id),...mine]}if(current.role==='admin'){[db.profiles,db.users,db.transactions]=await Promise.all([allRows('profiles'),allRows('accounts','created_at.desc,id'),allRows('transactions','date.desc,id')])}}}
 async function change(table,operation,data,query=''){if(live){await rest(table,query,{method:operation,body:operation==='DELETE'?undefined:JSON.stringify(data),headers:{Prefer:'return=minimal'}})}else{const key=table==='accounts'?'users':table;const list=db[key];if(operation==='POST')list.push(data);else{const [field,match]=query.split('=eq.');if(operation==='PATCH')list.filter(x=>String(x[field])===match).forEach(x=>Object.assign(x,data));else db[key]=list.filter(x=>String(x[field])!==match)}save()}await refresh()}
 const route=()=>location.hash.slice(1)||'/';const go=r=>{location.hash=r};const dashboard=()=>current?.role==='admin'?'/admin':current?.role==='professional'?'/professional':'/account';
@@ -129,7 +129,7 @@ const samples=['Isabela Martins','Sofia Ribeiro','Nina Azevedo','Helena Duarte',
  id:'demo-'+i,user_id:'sample-'+i,sample:true,segment:'women',name,photo:'assets/portrait-'+i+'.jpg',media:[{type:'image',url:'assets/lifestyle-'+i+'.jpg'}],city:'São Paulo',
  card_city:['back','new',''][i%3],card_place:i%2?'without':'with',card_title:'Campanhas e editoriais de moda',
  card_prices:[{minutes:30,amount:100+i*10},{minutes:60,amount:200+i*20}],
- card_age:25+i,returns_at:i===0?'2026-12-20T08:30:00Z':null,
+ card_age:25+i,work_hours:i%2===0?Array(7).fill([0,1440]).flat():Array(7).fill([-1,-1]).flat(),work_zone:'America/Sao_Paulo',returns_at:i===0?'2026-12-20T08:30:00Z':null,
  district:['Pinheiros','Jardins','Moema','Bela Vista','Itaim Bibi','Vila Mariana'][i],category:'Modelo',
  bio:'Exemplo de portfólio para campanhas de moda e produções fotográficas. Este perfil é fictício e não recebe mensagens.',
  services:'Ensaios fotográficos, Editoriais de moda, Campanhas de marca',
@@ -142,6 +142,7 @@ function directory(){
 const locationText=p=>[p.district,p.city].filter(Boolean).map(esc).join(' · ')
 const badges=p=>p.sample?'<span>Demonstração</span>':(p.online?'<span class="recent">Ativa há pouco</span>':'')+(p.reviewed_video?'<span>Vídeo revisado</span>':'')
 function card(p){return listing(p,mediaURL,current,fav(p))}
+import {bindFilters,toolbar,matchesFilters,schedule,readSchedule,hoursInfo} from './filters.mjs'
 import {segments,cityIndex,connectCity,matches} from './discovery.mjs'
 const citySource=fetch('cidades.json').then(res=>res.json()).catch(()=>[])
 let cityOptions=cityIndex([])
@@ -174,28 +175,34 @@ function discoveryUI(r){
   }
  }
  if(r!=='/')return
- connectCity($('#main-city'),cityOptions,city=>{filter.city=city;render()})
+ connectCity($('#main-city'),cityOptions,city=>{filter.city=city;filter.district='';render()})
  root.querySelectorAll('[data-segment]').forEach(btn=>btn.onclick=e=>{
   const value=btn.dataset.segment
   filter.segment=filter.segment===value?'':value
+  filter.district=''
   render()
   if(e.detail===0)root.querySelector('[data-segment="'+value+'"]').focus({preventScroll:true})
  })
 }
+setInterval(()=>{
+ if(route()!=='/'||!filter.available||document.hidden||document.querySelector('dialog[open]')||document.activeElement?.matches('input,select'))return
+ const list=directory().filter(p=>matchesFilters(p,filter))
+ const shown=root.querySelectorAll('#catalogo .fly-card')
+ const links=new Set([...shown].map(el=>el.querySelector('.fly-image').hash))
+ if(list.length!==shown.length||list.some(p=>!links.has('#/profile/'+p.id)))render()
+},30000)
 function home(){
  const all=directory()
- const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
- const list=all.filter(p=>norm([p.name,p.bio,p.category,p.services,p.district].join(' ')).includes(norm(filter.q))&&matches(p,filter)&&(!filter.category||p.category===filter.category))
- if(filter.sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name))
- else if(filter.sort==='recent')list.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))
- else list.sort((a,b)=>Number(!!b.featured)-Number(!!a.featured))
+ const now=Date.now()
+ const list=all.filter(p=>matchesFilters(p,filter,now))
+ list.sort((a,b)=>Number(!!b.featured)-Number(!!a.featured))
 
  return publicPage(`<section class="finder"><h1>Encontre profissionais</h1>
  <form id="filters"><div class="city-field"><input type="search" id="main-city" name="city" value="${esc(filter.city)}" placeholder="Todas as cidades" aria-label="Buscar por cidade"></div>
- <input type="hidden" name="q" value="${esc(filter.q)}"><input type="hidden" name="category" value="${esc(filter.category)}"><input type="hidden" name="sort" value="${esc(filter.sort||'featured')}"><button class="btn">Buscar</button></form>
+ <button class="btn">Buscar</button></form>
  <div class="segments" role="group" aria-label="Filtrar perfis">${Object.entries(segments).map(([id,label])=>`<button type="button" data-segment="${id}" aria-pressed="${filter.segment===id}">${label}</button>`).join('')}</div></section>
- <section id="catalogo"><div class="results-title"><h2>${segments[filter.segment]||(filter.q||filter.category?'Resultados':'Destaques')}${filter.city?' em '+esc(filter.city):''}</h2><div class="pf-sort-controls"></div></div>
- ${filter.segment||filter.q||filter.category||filter.city||filter.sort&&filter.sort!=='featured'?`<button class="btn secondary small" data-action="clear">Limpar filtros · ${list.length} resultados</button>`:''}
+ <section id="catalogo"><div class="results-title"><h2>${segments[filter.segment]||(filter.q||filter.category?'Resultados':'Destaques')}${filter.city?' em '+esc(filter.city):''}</h2></div>
+ ${toolbar(list,filter)}
  <div class="listings">${list.map(card).join('')}</div>${list.length?'':'<p>Nenhum perfil encontrado. Tente outra cidade ou categoria.</p>'}</section>
  <aside class="join-banner"><div><h2>Divulgue seu trabalho</h2><p>Crie seu perfil e converse direto com clientes.</p></div><a class="btn" href="#${current?dashboard():'/register'}">${current?'Minha área':'Criar perfil'}</a></aside>`)
 }
@@ -210,7 +217,7 @@ function profile(id){
  <div class="profile-details"><span class="eyebrow">${esc(p.category)}</span><h1>${esc(p.name)}</h1><p>${locationText(p)}</p>
  <div class="row">${p.sample?(current?.role==='client'?`<a class="btn" href="#/chat/${p.user_id}">Testar conversa</a>`:'<small>Perfil ilustrativo • sem atendimento</small>'):`${!current||current.role==='client'?`<a class="btn" href="#${current?'/chat/'+esc(p.user_id):'/login'}">Conversar</a>`:''}<button class="btn secondary" data-fav="${esc(id)}">${fav(p)?'♥ Salvo':'♡ Favoritar'}</button>`}
  <button class="btn secondary" data-share-profile="${esc(id)}">Compartilhar</button></div>
- <div id="person-stories"></div>${profileInfo(p)}<h2>Sobre mim</h2><p class="bio">${esc(p.bio)}</p>
+ <div id="person-stories"></div>${profileInfo(p)}${hoursInfo(p)}<h2>Sobre mim</h2><p class="bio">${esc(p.bio)}</p>
  <h2>Serviços</h2><div class="services">${(p.services||p.category).split(/[,;\n]/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></section>
  <div class="person-sections"><section id="presentation"><h2>Vídeo de apresentação</h2>${mainVideo?`<video controls playsinline preload="metadata" src="${esc(mediaURL(mainVideo.url))}"></video>${p.reviewed_video?'<p>Vídeo revisado pela equipe.</p>':''}`:'<p>Ainda não há vídeo publicado.</p>'}</section>
  <section id="ratings"><h2>Avaliações</h2><p>${p.sample?'Avaliações indisponíveis em perfis de demonstração.':'Ainda não há avaliações publicadas.'}</p></section></div>
@@ -301,11 +308,12 @@ function adminBase(){return adminTools().page()}
 const mine=()=>db.profiles.find(p=>p.user_id===current?.id);
 function admin(){const r=route();if(!r.startsWith('/admin/review/'))return adminBase();const p=db.profiles.find(x=>x.id===r.split('/')[3]);if(!p)return panel('Perfil indisponível','<a class="btn secondary" href="#/admin/profiles">Voltar</a>','admin');return panel('Revisar perfil',`<a class="btn secondary small" href="#/admin/profiles">Voltar aos profissionais</a><div class="two"><div class="box">${portrait(p)}<div class="spaced"><h2>${esc(p.name)}</h2><p>${esc(p.category)} · ${esc(p.city)}</p><p>Categoria do anúncio · ${segments[p.segment]||'Não definida'}</p><p class="spaced">${esc(p.bio)}</p></div></div><div class="box stack"><h3>Moderação</h3><span class="badge ${esc(p.status)}">${status(p.status)}</span><label>Estado do perfil</label><select data-profile-status="${esc(p.id)}"><option value="approved" ${p.status==='approved'?'selected':''}>Aprovar</option><option value="pending" ${p.status==='pending'?'selected':''}>Pendente</option><option value="blocked" ${p.status==='blocked'?'selected':''}>Bloquear</option></select><p>Confira o conteúdo e os direitos de uso antes de aprovar.</p></div></div><div class="box"><p>${esc(p.district)} · ${esc(p.services)}</p><h3>Cartão para revisão</h3>${profileInfo(p)}<div class="gallery">${cardPhotos(p).map(url=>mediaItem({url})).join('')}</div><h3>Portfólio para revisão</h3>${p.media?.length?`<div class="gallery">${p.media.map(m=>mediaItem(m)+(m.type==='video'?`<button class="btn small" data-video-review="${esc(m.url)}" data-target="${p.id}">Marcar vídeo como revisado</button>`:'')).join('')}</div>`:'<div class="empty">Nenhum arquivo enviado.</div>'}<button class="btn secondary small" data-video-review="" data-target="${p.id}">Remover selo de vídeo</button></div><div class="box" id="review-panel"></div>`,'admin')}
 function professional(){let p=mine(),r=route(), title='Visão geral', content='';if(r==='/professional/edit'||!p){title='Meu perfil';content=`<div class="box"><h3>Informações públicas</h3><p>Alterações no perfil passam por aprovação da equipe.</p><form id="profile-form" class="formgrid spaced"><div class="field"><label>Nome de divulgação</label><input name="name" value="${esc(p?.name||current.name)}" required maxlength="100"></div><div class="field"><label>Área profissional</label><select name="category">${categories.map(c=>`<option ${p?.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div class="field city-field"><label for="professional-city">Cidade</label><input id="professional-city" name="city" value="${esc(p?.city)}" required maxlength="100"></div>
- <div class="field"><label for="segment">Exibir meu anúncio em</label><select id="segment" name="segment" required><option value="">Escolha uma categoria</option>${Object.entries(segments).map(([id,label])=>`<option value="${id}" ${p?.segment===id?'selected':''}>${label}</option>`).join('')}</select></div><div class="field wide"><label>Bairro</label><input name="district" maxlength="70" value="${esc(p?.district)}"></div><div class="field wide"><label>Serviços (separe por vírgulas)</label><textarea name="services" maxlength="1000">${esc(p?.services)}</textarea></div><div class="field wide"><label>Biografia</label><textarea name="bio" maxlength="2000" required>${esc(p?.bio)}</textarea></div><button class="btn">Salvar e enviar para revisão</button></form></div>`}else if(r==='/professional/card'){title='Meu cartão';content=editor(p,mediaURL)}else if(r==='/professional/media'){title='Fotos e vídeos';content=`<div class="box"><h3>Foto principal</h3><p>Envie uma imagem profissional, com autorização de uso.</p><div class="spaced" style="max-width:190px">${portrait(p)}</div><form id="cover-form" class="stack spaced"><input type="file" name="file" accept="image/jpeg,image/png,image/webp" required><button class="btn">Atualizar foto de perfil</button></form></div><div class="box spaced"><h3>Portfólio de mídias</h3><p>Imagens e vídeos de trabalhos profissionais. Máximo de 10 MB por arquivo.</p><form id="media-form" class="stack spaced"><input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required><small>O primeiro vídeo será a apresentação até a equipe revisar um vídeo específico.</small><button class="btn">Adicionar mídia</button></form>${p.media?.length?`<div class="gallery">${p.media.map(m=>(m.cardOnly?'<div>Exclusiva do cartão':'')+mediaItem(m,true)+(m.cardOnly?'</div>':'')).join('')}</div>`:'<div class="empty">Nenhuma mídia cadastrada.</div>'}</div>`}else{content=`<p>Olá, ${esc(current.name)}. ${p.status==='pending'?'Seu perfil aguarda análise interna. Você pode completar os dados e enviar mídias enquanto aguarda.':p.status==='blocked'?'Seu perfil foi bloqueado pela equipe.':'Seu perfil está publicado.'}</p><div class="kpis">${kpi('Visualizações',p.views||0,'Total do perfil')}${kpi('Mídias',p.media?.length||0,'Arquivos no portfólio')}${kpi('Status',status(p.status),'Situação do perfil')}</div><div class="box"><h3>Seu perfil profissional</h3><p class="spaced">${esc(p.name)} · ${esc(p.category)} · ${esc(p.city)}</p><div class="row spaced"><a class="btn" href="#/professional/edit">Editar informações</a><a class="btn secondary" href="#/professional/card">Meu cartão</a><a class="btn secondary" href="#/professional/media">Gerenciar mídias</a>${p.status==='approved'?`<a class="btn secondary" href="#/profile/${esc(p.id)}">Ver perfil público</a>`:''}</div></div>`}return panel(title,content,'professional')}
+ <div class="field"><label for="segment">Exibir meu anúncio em</label><select id="segment" name="segment" required><option value="">Escolha uma categoria</option>${Object.entries(segments).map(([id,label])=>`<option value="${id}" ${p?.segment===id?'selected':''}>${label}</option>`).join('')}</select></div><div class="field wide"><label>Bairro</label><input name="district" maxlength="70" value="${esc(p?.district)}"></div><div class="field wide"><label>Serviços (separe por vírgulas)</label><textarea name="services" maxlength="1000">${esc(p?.services)}</textarea></div><div class="field wide"><label>Biografia</label><textarea name="bio" maxlength="2000" required>${esc(p?.bio)}</textarea></div><button class="btn">Salvar e enviar para revisão</button></form></div>`}else if(r==='/professional/card'){title='Meu cartão';content=schedule(p)+editor(p,mediaURL)}else if(r==='/professional/media'){title='Fotos e vídeos';content=`<div class="box"><h3>Foto principal</h3><p>Envie uma imagem profissional, com autorização de uso.</p><div class="spaced" style="max-width:190px">${portrait(p)}</div><form id="cover-form" class="stack spaced"><input type="file" name="file" accept="image/jpeg,image/png,image/webp" required><button class="btn">Atualizar foto de perfil</button></form></div><div class="box spaced"><h3>Portfólio de mídias</h3><p>Imagens e vídeos de trabalhos profissionais. Máximo de 10 MB por arquivo.</p><form id="media-form" class="stack spaced"><input type="file" name="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required><small>O primeiro vídeo será a apresentação até a equipe revisar um vídeo específico.</small><button class="btn">Adicionar mídia</button></form>${p.media?.length?`<div class="gallery">${p.media.map(m=>(m.cardOnly?'<div>Exclusiva do cartão':'')+mediaItem(m,true)+(m.cardOnly?'</div>':'')).join('')}</div>`:'<div class="empty">Nenhuma mídia cadastrada.</div>'}</div>`}else{content=`<p>Olá, ${esc(current.name)}. ${p.status==='pending'?'Seu perfil aguarda análise interna. Você pode completar os dados e enviar mídias enquanto aguarda.':p.status==='blocked'?'Seu perfil foi bloqueado pela equipe.':'Seu perfil está publicado.'}</p><div class="kpis">${kpi('Visualizações',p.views||0,'Total do perfil')}${kpi('Mídias',p.media?.length||0,'Arquivos no portfólio')}${kpi('Status',status(p.status),'Situação do perfil')}</div><div class="box"><h3>Seu perfil profissional</h3><p class="spaced">${esc(p.name)} · ${esc(p.category)} · ${esc(p.city)}</p><div class="row spaced"><a class="btn" href="#/professional/edit">Editar informações</a><a class="btn secondary" href="#/professional/card">Meu cartão</a><a class="btn secondary" href="#/professional/media">Gerenciar mídias</a>${p.status==='approved'?`<a class="btn secondary" href="#/profile/${esc(p.id)}">Ver perfil público</a>`:''}</div></div>`}return panel(title,content,'professional')}
 import {mountSocial} from './social.mjs';
 let cleanupSocial;
 function render(){
  cleanupSocial?.();
+ document.querySelector('.filter-sheet[open]')?.close();
  let r=route();
  if(!r.startsWith('/register/admin'))adminInvite='';
  if(r==='/account'&&current?.role==='client'){
@@ -317,6 +325,7 @@ function render(){
  if(current?.role==='admin'&&r.startsWith('/admin'))adminTools().mount()
  discoveryUI(r);
  setupEditor();
+ if(r==='/'||r==='/professional/card')bindFilters({root,all:directory(),filter,esc,categories,cityOptions,apply:next=>{filter=next;render()}})
  directoryUI(r);
  cleanupSocial=mountSocial({root,r,current,live,rest,approved:()=>r==='/'?directory().filter(p=>matches(p,filter)):directory(),mediaURL,esc,toast,users:db.users});
  checkNotices()
@@ -326,9 +335,18 @@ document.addEventListener('click',e=>{let b=e.target.closest('button,a[data-scro
 
 document.addEventListener('change',e=>{let x=e.target;if(current?.role!=='admin')return;if(x.dataset.profileStatus)act(async()=>{await change('profiles','PATCH',{status:x.value},'id=eq.'+x.dataset.profileStatus);toast('Status atualizado')});if(x.dataset.feature)act(async()=>{await change('profiles','PATCH',{featured:x.checked},'id=eq.'+x.dataset.feature);toast('Destaque atualizado')})});
 async function upload(file){if(!file||file.size>10*1024*1024)throw Error('Selecione um arquivo de até 10 MB.');const allowed=['image/jpeg','image/png','image/webp','video/mp4','video/webm'];if(!allowed.includes(file.type))throw Error('Formato de mídia não permitido.');if(!live){if(file.size>1024*1024)throw Error('Na demonstração, use arquivo de até 1 MB.');return new Promise((resolve,reject)=>{let f=new FileReader();f.onload=()=>resolve(f.result);f.onerror=reject;f.readAsDataURL(file)})}const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'})[file.type],path=current.id+'/'+uid()+'.'+ext;await api('/storage/v1/object/portfolio/'+path,{method:'POST',body:file,headers:{'Content-Type':file.type,'x-upsert':'false'}});return path}
-document.addEventListener('submit',e=>{e.preventDefault();let f=e.target,data=Object.fromEntries(new FormData(f));if(f.id==='filters'){filter={...filter,...data};render();return}act(async()=>{if(['card-form','card-upload','return-form'].includes(f.id)&&current?.role==='professional'){
+document.addEventListener('submit',e=>{e.preventDefault();let f=e.target,data=Object.fromEntries(new FormData(f));if(f.id==='filters'){filter={...filter,...data,district:data.city===filter.city?filter.district:''};render();return}act(async()=>{if(['card-form','card-upload','return-form','weekly'].includes(f.id)&&current?.role==='professional'){
  const p=mine()
  if(!p||p.status==='blocked')throw Error('Perfil indisponível.')
+ if(f.id==='weekly'){
+  const hours=readSchedule(data)
+  if(live)await rest('rpc/set_work_hours','',{method:'POST',body:JSON.stringify({target:p.id,hours,zone:data.zone})})
+  p.work_hours=hours
+  p.work_zone=data.zone
+  if(!live)save()
+  toast('Horários salvos')
+  return
+ }
  if(f.id==='return-form'){
   const moment=e.submitter?.name==='clear'||!data.moment?null:new Date(data.moment).toISOString()
   if(moment&&Date.parse(moment)<=Date.now())throw Error('Escolha um horário futuro.')
@@ -369,7 +387,7 @@ let lastViewed='';async function recordView(){let path=route();if(!path.startsWi
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);recordView()});
 document.addEventListener('click',async e=>{const button=e.target.closest('[data-share-profile]');if(!button)return;try{await navigator.clipboard.writeText(location.origin+location.pathname+'#/profile/'+encodeURIComponent(button.dataset.shareProfile));toast('Link copiado')}catch{toast('Copie o endereço da barra do navegador.')}});
 document.addEventListener('click',e=>{const chip=e.target.closest('[data-category]');if(!chip)return;filter={...filter,category:chip.dataset.category};render()});
-document.addEventListener('change',e=>{if(!e.target.matches('[data-sort]'))return;filter={...filter,sort:e.target.value};render()});
+
 
 // General-purpose portfolio discovery and safety guidance.
 function enhancePublic(){
@@ -378,9 +396,7 @@ function enhancePublic(){
   main.innerHTML=`<section class="pf-guidelines"><span class="eyebrow">CENTRAL DE SEGURANÇA</span><h1>Regras e privacidade</h1><p>Conheça os princípios de publicação e convivência da Privacy Fly.</p><div class="pf-guideline-grid"><article><h2>Conteúdo responsável</h2><p>Publique somente trabalhos profissionais lícitos, com autorização de quem aparece nas mídias. Não publique conteúdo sexual explícito, ofertas ilícitas ou dados de terceiros.</p></article><article><h2>Conversas e moderação</h2><p>Mensagens reais ficam armazenadas. A administração pode consultá-las para apurar incidentes com justificativa registrada. Mensagens retiradas e conversas de contas excluídas podem permanecer no histórico interno.</p></article><article><h2>Proteção de identidade</h2><p>Não compartilhe documentos, senhas ou informações financeiras em perfis públicos. A plataforma exibe somente portfólios aprovados.</p></article><article><h2>Prevenção de golpes</h2><p>Desconfie de cobranças inesperadas, ameaças e mensagens que solicitem senhas ou códigos de confirmação. Não efetue pagamentos sob pressão.</p></article><article><h2>Moderação e consentimento</h2><p>Imagens e vídeos devem respeitar direitos autorais, consentimento e a privacidade das pessoas. Conteúdo que viole essas regras pode ser removido.</p></article></div><p class="muted">Estas são diretrizes operacionais preliminares; a política de privacidade e os termos definitivos precisam de revisão jurídica antes do lançamento.</p></section>`;return;
  }
  if(route()!=='/')return;
- const form=main.querySelector('#filters');if(!form)return;
 
- const controls=main.querySelector('.pf-sort-controls');if(controls){const btn=document.createElement('button');btn.type='button';btn.className='btn secondary small pf-advanced-btn';btn.textContent='Filtros';controls.prepend(btn);const modal=document.createElement('dialog');modal.className='pf-filter-dialog';modal.innerHTML=`<div class="pf-dialog-head"><div><span class="eyebrow">PORTFÓLIOS</span><h2>Filtros avançados</h2></div><button type="button" class="btn secondary small" data-dialog-close>Fechar</button></div><form class="pf-dialog-form"><label>Nome ou especialidade<input name="q" value="${esc(filter.q||'')}" placeholder="Digite um termo"></label><div class="city-field"><label for="filter-city">Cidade</label><input type="search" id="filter-city" name="city" value="${esc(filter.city)}" placeholder="Todas as cidades"></div><label>Área profissional<select name="category"><option value="">Todas</option>${categories.map(c=>`<option ${filter.category===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>Ordenação<select name="sort"><option value="featured">Destaques</option><option value="name">Nome A–Z</option><option value="recent">Recentes</option></select></label><div class="pf-dialog-actions"><button type="button" class="btn secondary" data-dialog-clear>Limpar</button><button class="btn">Aplicar filtros</button></div></form>`;main.append(modal);connectCity(modal.querySelector('#filter-city'),cityOptions);modal.querySelector('[name=sort]').value=filter.sort||'featured';btn.addEventListener('click',()=>modal.showModal());modal.querySelector('[data-dialog-close]').addEventListener('click',()=>modal.close());modal.querySelector('[data-dialog-clear]').addEventListener('click',()=>{filter={q:'',city:'',category:'',sort:'featured'};modal.close();render()});modal.querySelector('form').addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();const data=Object.fromEntries(new FormData(e.target));filter={...filter,...data};modal.close();render()});}
 }
 new MutationObserver(enhancePublic).observe(root,{childList:true});
 function learningLedger(){if(live)return current?{[current.id]:db.progress}:{};try{const data=JSON.parse(localStorage.getItem('pf-learning-v1')||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{}}catch{return {}}}

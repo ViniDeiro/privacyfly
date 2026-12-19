@@ -42,6 +42,12 @@ O projeto configurado em `public/config.js` já recebeu os dois scripts. Não os
 - Após revisão de segurança, adicione CSP, monitoramento, limites de requisições, auditoria, termos e política de privacidade revisados.
 - Confirme consentimento e direitos autorais de portfólio e proíba conteúdo ilícito/sexual explícito.
 
+## Horários e filtros
+
+Aplique `supabase/availability.sql` após `discovery.sql` em projetos novos. O banco atual já recebeu a migração. Em Minha área → Meu cartão, cada profissional define o fuso e, por dia, escolhe entre fechado, 24 horas ou um intervalo, inclusive pela madrugada. A pausa de retorno prevalece sobre a agenda. Perfis sem agenda não aparecem no filtro Disponível agora.
+
+O catálogo soma perfis aprovados que passam pelos filtros e separa os exemplos da contagem. O preço e a duração precisam coincidir na mesma linha da tabela. Stories seguem a cidade e a categoria da busca, sem restrição de preço ou agenda.
+
 ## Busca por cidade e categoria
 
 Aplique `supabase/discovery.sql` após `cards.sql` em projetos novos. O banco configurado já recebeu a migração. A busca usa a lista local de municípios e UFs do [IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome) em `public/cidades.json`. Em Administração → Profissionais → Cidades em destaque, é possível priorizar municípios nas sugestões. Retirar o destaque mantém a cidade pesquisável.
