@@ -7,7 +7,7 @@ export function conversation(rows,me,peer){
 }
 export function portfolio(p,live){
  const cover=p.photo||(!live&&/^p[0-5]$/.test(p.id)?'assets/portrait-'+p.id.slice(1)+'.jpg':'')
- return [...(cover?[{url:cover}]:[]),...(p.media||[])]
+ return [...(cover?[{url:cover}]:[]),...(p.media||[]).filter(m=>!m.cardOnly)]
 }
 export function activeStories(rows,profiles,live,now=Date.now()){
  return rows.flatMap(row=>{

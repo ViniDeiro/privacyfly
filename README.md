@@ -42,6 +42,10 @@ O projeto configurado em `public/config.js` já recebeu os dois scripts. Não os
 - Após revisão de segurança, adicione CSP, monitoramento, limites de requisições, auditoria, termos e política de privacidade revisados.
 - Confirme consentimento e direitos autorais de portfólio e proíba conteúdo ilícito/sexual explícito.
 
+## Cartão da profissional
+
+Em bancos novos, aplique `supabase/cards.sql` após `directory.sql`. O projeto atual já recebeu essa migração. Em Minha área → Meu cartão, a profissional pode definir a ordem e a seleção de fotos, chamada, idade opcional, selo de cidade, local e até dez preços por duração. Fotos exclusivas usam o mesmo armazenamento privado e limite de mídias, sem aparecer no portfólio interno. A equipe revisa o cartão com o perfil. O horário de retorno é salvo separadamente, no horário local do dispositivo, e pode ser atualizado sem mudar a aprovação.
+
 ## Administração e moderação
 
 Aplique `supabase/moderation.sql` uma única vez após as migrações anteriores, em transação. O projeto atual já recebeu essa migração. O painel em `#/admin` usa a função da conta autenticada. Receitas e despesas vêm dos lançamentos manuais no financeiro, com data de Brasília. Não há integração com cobranças.
