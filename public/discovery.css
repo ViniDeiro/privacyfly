@@ -1,0 +1,31 @@
+.finder{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,460px);gap:12px;margin:22px 0 10px}
+.finder h1{font-size:clamp(21px,2.35vw,30px)}
+.finder form{width:100%;padding:3px;border-radius:14px;gap:4px}
+.finder form:focus-within{border-color:var(--accent)}
+.finder form .btn{padding:9px 18px;min-height:40px;border-radius:11px;font-size:14px}
+.city-field{position:relative;min-width:0;flex:1}
+.finder #main-city{width:100%;font-family:inherit;line-height:1.25;font-size:16px;font-weight:500;min-height:40px;height:40px;background:transparent;border:none;outline:0;box-shadow:none;padding:0 10px}
+.finder #main-city::placeholder{color:var(--ink);opacity:.85}
+.city-list{position:absolute;top:calc(100% + 7px);left:0;right:0;z-index:120;max-height:min(315px,38dvh);overflow-y:auto;overscroll-behavior:contain;box-shadow:0 10px 32px #28150924;border-radius:14px;background:var(--card);border:1px solid var(--line);padding:5px}
+.city-list[hidden]{display:none}
+.finder .city-list{right:-86px}
+.city-list button,.city-list small{display:block;font-family:inherit;font-size:15px;text-align:left;background:transparent;color:var(--ink);width:100%;border:none;padding:11px 12px;border-radius:9px;min-height:44px;cursor:pointer}
+.city-list button:is(:hover,[aria-selected=true]){background:color-mix(in srgb,var(--accent) 13%,var(--card))}
+.segments{grid-column:1/-1;display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.segments button{flex:1;position:relative;text-transform:uppercase;font:inherit;font-weight:550;letter-spacing:.045em;font-size:13px;border:none;background:transparent;color:var(--ink);padding:0;min-height:44px;cursor:pointer}
+.segments button:focus:not(:focus-visible){outline:none}
+.segments button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;border-radius:6px}
+.segments button:is(:hover,[aria-pressed=true]){color:var(--accent)}
+.segments button[aria-pressed=true]{font-weight:750}
+.segments button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;height:3px;left:0;right:0;background:#c8422c;border-radius:4px}
+.city-admin summary{font-weight:650;cursor:pointer}
+.city-admin p,.city-admin form{margin:12px 0}
+.city-admin .city-field{flex:1 1 205px}
+.city-admin .city-field input{width:100%}
+@media(max-width:720px){
+.finder{grid-template-columns:100%;margin:14px 0 8px;gap:8px}
+.finder form .btn{padding:8px 16px}
+.finder .city-list{right:-77px}
+.finder+.story-section:not(:empty){margin-top:13px}
+.segments button{font-size:12px}
+}

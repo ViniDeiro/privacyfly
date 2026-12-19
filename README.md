@@ -42,6 +42,12 @@ O projeto configurado em `public/config.js` já recebeu os dois scripts. Não os
 - Após revisão de segurança, adicione CSP, monitoramento, limites de requisições, auditoria, termos e política de privacidade revisados.
 - Confirme consentimento e direitos autorais de portfólio e proíba conteúdo ilícito/sexual explícito.
 
+## Busca por cidade e categoria
+
+Aplique `supabase/discovery.sql` após `cards.sql` em projetos novos. O banco configurado já recebeu a migração. A busca usa a lista local de municípios e UFs do [IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/municipios?orderBy=nome) em `public/cidades.json`. Em Administração → Profissionais → Cidades em destaque, é possível priorizar municípios nas sugestões. Retirar o destaque mantém a cidade pesquisável.
+
+A pessoa escolhe a aba do anúncio em Meu perfil. Um perfil sem categoria continua visível na busca geral. Selecionar pela segunda vez uma aba ativa limpa a categoria, mantendo a cidade e os outros filtros.
+
 ## Cartão da profissional
 
 Em bancos novos, aplique `supabase/cards.sql` após `directory.sql`. O projeto atual já recebeu essa migração. Em Minha área → Meu cartão, a profissional pode definir a ordem e a seleção de fotos, chamada, idade opcional, selo de cidade, local e até dez preços por duração. Fotos exclusivas usam o mesmo armazenamento privado e limite de mídias, sem aparecer no portfólio interno. A equipe revisa o cartão com o perfil. O horário de retorno é salvo separadamente, no horário local do dispositivo, e pode ser atualizado sem mudar a aprovação.
