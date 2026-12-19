@@ -56,6 +56,16 @@
 .person-sections video{margin-top:12px;width:100%;max-height:460px;background:#141414;border-radius:12px}
 .person-sections form,.rating{padding:14px 0}
 .rating{border-bottom:1px solid var(--line)}
+.nav-icon{vertical-align:middle;flex-shrink:0}
+.pf-header .nav-icon{width:18px;height:18px}
+.chat-start{max-width:760px;margin:16px auto}
+.chat-start h3:not(:first-child){margin-top:24px}
+.contact{display:flex;align-items:center;gap:12px;padding:15px 0;color:var(--ink);overflow-wrap:anywhere}
+.contact img{width:48px;height:48px;border-radius:50%;object-fit:cover}
+.contact small{display:block;font-size:13px;color:var(--muted)}
+.contact span{margin-left:auto;font-weight:600;font-size:14px;color:var(--accent)}
+.trial-note{font-size:13px}
+.inbox:has(.trial-note) .chatlog{height:clamp(170px,36dvh,440px)}
 .dock{display:none}
 @media(max-width:930px){.listings,.catalog-grid:has(.listing){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){
@@ -70,9 +80,13 @@
 .person .profile-details,.person-sections section{padding:16px}
 .person .portrait{max-height:52dvh}
 .dock{display:flex;align-items:stretch;justify-content:space-around;position:fixed;bottom:0;left:0;right:0;z-index:90;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.dock a{display:grid;place-items:center;min-height:54px;font-size:12px;font-weight:600;padding:4px}
+.dock a{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:4px;min-height:66px;font-size:11px;line-height:1.2;font-weight:600;padding:6px 0;color:var(--ink)}
+.dock .nav-icon{width:24px;height:24px}
+.dock .selected .nav-icon{stroke-width:2.2}
+.dock{box-shadow:0 -4px 18px #21150f08}
+body:has(.dock) .pf-header .actions a[href="#/chat"]{display:none}
 .dock .selected{box-shadow:inset 0 3px #c64a30;color:var(--accent)}
-body:has(.dock){padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+body:has(.dock){padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 body:has(.dock) #theme{position:static;display:block;margin:12px auto}
 .labels span{font-size:10px}.join-banner{padding:20px}
 }

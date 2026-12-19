@@ -34,10 +34,27 @@ const mediaURL=path=>/^assets\/portrait-[0-5]\.jpg$/.test(path)?path:live?(asset
 async function refresh(){await fetchData();if(!live)return;const paths=[...new Set(db.profiles.flatMap(p=>[p.photo,...(p.media||[]).map(m=>m.url)]).filter(Boolean))];assetUrls.clear();await Promise.all(paths.map(async path=>{try{const result=await api('/storage/v1/object/sign/portfolio/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',body:JSON.stringify({expiresIn:600})});assetUrls.set(path,base+'/storage/v1'+result.signedURL)}catch{}}))}
 async function fetchData(){if(!live){current=db.users.find(x=>x.id===session?.id);return}try{await renewSession()}catch{session=null;save()}current=null;if(session?.access_token){try{const u=await api('/auth/v1/user');current=(await rest('accounts','id=eq.'+u.id+'&select=*'))[0];if(!current?.active){session=null;current=null;save()}}catch{session=null;save()}}db.profiles=await rest('public_profiles','select=*&order=featured.desc,name.asc');db.users=[];db.transactions=[];db.favorites=[];db.progress=[];if(current){db.progress=await rest('lesson_progress','select=id,points,date&order=date.asc');db.favorites=await rest('favorites','select=*&user_id=eq.'+current.id);if(current.role==='professional'){const mine=await rest('profiles','user_id=eq.'+current.id+'&select=*');db.profiles=[...db.profiles.filter(p=>p.user_id!==current.id),...mine]}if(current.role==='admin'){[db.profiles,db.users,db.transactions]=await Promise.all([rest('profiles','select=*'),rest('accounts','select=*'),rest('transactions','select=*&order=date.desc')])}}}
 async function change(table,operation,data,query=''){if(live){await rest(table,query,{method:operation,body:operation==='DELETE'?undefined:JSON.stringify(data),headers:{Prefer:'return=minimal'}})}else{const key=table==='accounts'?'users':table;const list=db[key];if(operation==='POST')list.push(data);else{const [field,match]=query.split('=eq.');if(operation==='PATCH')list.filter(x=>String(x[field])===match).forEach(x=>Object.assign(x,data));else db[key]=list.filter(x=>String(x[field])!==match)}save()}await refresh()}
-const route=()=>location.hash.slice(1)||'/';const go=r=>{location.hash=r};const dashboard=()=>current?.role==='admin'?'/admin':current?.role==='professional'?'/professional':'/favorites';
+const route=()=>location.hash.slice(1)||'/';const go=r=>{location.hash=r};const dashboard=()=>current?.role==='admin'?'/admin':current?.role==='professional'?'/professional':'/account';
 const logo='<a class="brand pf-brand" href="#/"><span class="pf-brand-icon"><img src="assets/privacy-fly.svg" alt=""></span><span>Privacy<span class="pf-brand-accent">Fly</span><small>SUA PRIVACIDADE, SUA LIBERDADE</small></span></a>';
 function portrait(p,extra=''){const photo=p?.photo?mediaURL(p.photo):(!live&&/^p[0-5]$/.test(p?.id)?`assets/portrait-${p.id.slice(1)}.jpg`:'');return `<div class="portrait ${photo?'':'placeholder'}">${photo?`<img src="${esc(photo)}" alt="${esc(p.name)}" loading="lazy">`:''}${extra}</div>`}
-function header(){return `<div class="pf-header"><div class="wrap"><header class="nav">${logo}<nav class="navlinks"><a class="${route()==='/'?'nav-active':''}" href="#/">Descobrir</a><a class="${route()==='/favorites'?'nav-active':''}" href="#/favorites">♡ Favoritos</a><a href="#/about">Sobre nós</a></nav><div class="actions">${current?`${current.role!=="admin"?'<a class="btn small" href="#/chat">Chat</a>':""}<a class="btn secondary" href="#${dashboard()}">Minha área</a><button class="btn small" data-action="logout">Sair</button>`:`<a class="btn secondary" href="#/login">Entrar</a><a class="btn" href="#/register">Criar conta</a>`}</div></header></div></div>`}
+const navPaths={
+ 'Início':'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
+ 'Favoritos':'M12 21 3.9 13C-1 7.8 5.5.5 11 5.4l1 1 1-1C18.5.5 25 7.8 20.1 13Z',
+ 'Chat':'M21.5 11.5c0 5-4.3 9-9.5 9a10 10 0 0 1-4.2-.9L3 21l1.3-4.3A8.6 8.6 0 0 1 2.5 11.5c0-5 4.3-9 9.5-9s9.5 4 9.5 9ZM8 10h8m-8 4h5',
+ 'Segurança':'M12 2 3.5 5.5V11c0 5.5 4.5 9 8.5 11 4-2 8.5-5.5 8.5-11V5.5ZM8 12l2.7 2.7 5.4-5.4',
+ 'Minha área':'M16.2 7a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 0 1 8.4 0ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1Z'
+}
+function navIcon(label){
+ return `<svg class="nav-icon" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${navPaths[label]}"/></svg>`
+}
+function mobileNav(r){
+ const links=[['/','Início'],['/favorites','Favoritos'],['/chat','Chat'],['/about','Segurança'],[current?dashboard():'/login','Minha área']]
+ return links.filter(([url])=>current?.role!=='admin'||url!=='/chat').map(([url,label])=>{
+  const selected=r===url||(url==='/chat'&&r.startsWith('/chat/'))||(url==='/'&&r.startsWith('/profile/'))
+  return `<a href="#${url}" ${selected?'class="selected" aria-current="page"':''}>${navIcon(label)}<span>${label}</span></a>`
+ }).join('')
+}
+function header(){return `<div class="pf-header"><div class="wrap"><header class="nav">${logo}<nav class="navlinks"><a class="${route()==='/'?'nav-active':''}" href="#/">Descobrir</a><a class="${route()==='/favorites'?'nav-active':''}" href="#/favorites">${navIcon('Favoritos')} Favoritos</a><a href="#/about">Sobre nós</a></nav><div class="actions">${current?`${current.role!=="admin"?`<a class="btn small" href="#/chat">${navIcon('Chat')} Chat</a>`:""}<a class="btn secondary" href="#${dashboard()}">Minha área</a><button class="btn small" data-action="logout">Sair</button>`:`<a class="btn secondary" href="#/login">Entrar</a><a class="btn" href="#/register">Criar conta</a>`}</div></header></div></div>`}
 function footer(){return `<footer class="pf-footer"><div class="wrap"><div class="pf-footer-main"><div>${logo}<p>Um espaço para descobrir portfólios e talentos independentes.</p></div><div><h3>Explorar</h3><a href="#/">Catálogo</a><a href="#/favorites">Favoritos</a></div><div><h3>Minha conta</h3><a href="#/login">Entrar</a><a href="#/register">Criar conta</a></div><div><h3>Informações</h3><a href="#/about">Diretrizes e privacidade</a><a href="#/about">Sobre a plataforma</a></div></div><div class="footer"><span>© 2026 Privacy Fly. Todos os direitos reservados.</span><span>Diretório de portfólios profissionais.</span></div></div></footer>`}
 function publicPage(content){return (!live?'<div class="demo">Ambiente demonstrativo • dados fictícios</div>':'')+header()+`<main class="wrap">${content}</main>`+footer()}
 const fav=p=>db.favorites.some(f=>f.profile_id===p.id&&f.user_id===current?.id);
@@ -85,7 +102,7 @@ function profile(id){
  return publicPage(`<a class="backlink" href="#/">‹ Voltar ao catálogo</a><section class="person">
  <div>${portrait(p,`<div class="labels">${badges(p)}</div>`)}</div>
  <div class="profile-details"><span class="eyebrow">${esc(p.category)}</span><h1>${esc(p.name)}</h1><p>${locationText(p)}</p>
- <div class="row">${p.sample?'<small>Perfil ilustrativo • sem atendimento</small>':`${!current||current.role==='client'?`<a class="btn" href="#${current?'/chat/'+esc(p.user_id):'/login'}">Conversar</a>`:''}<button class="btn secondary" data-fav="${esc(id)}">${fav(p)?'♥ Salvo':'♡ Favoritar'}</button>`}
+ <div class="row">${p.sample?(current?.role==='client'?`<a class="btn" href="#/chat/${p.user_id}">Testar conversa</a>`:'<small>Perfil ilustrativo • sem atendimento</small>'):`${!current||current.role==='client'?`<a class="btn" href="#${current?'/chat/'+esc(p.user_id):'/login'}">Conversar</a>`:''}<button class="btn secondary" data-fav="${esc(id)}">${fav(p)?'♥ Salvo':'♡ Favoritar'}</button>`}
  <button class="btn secondary" data-share-profile="${esc(id)}">Compartilhar</button></div>
  <div id="person-stories"></div><h2>Sobre mim</h2><p class="bio">${esc(p.bio)}</p>
  <h2>Serviços</h2><div class="services">${(p.services||p.category).split(/[,;\n]/).map(x=>x.trim()).filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</div></div></section>
@@ -131,8 +148,8 @@ async function presence(){
 setInterval(presence,60000)
 function directoryUI(r){
  const main=root.querySelector('main.wrap')
- if(main&&(r==='/'||r.startsWith('/profile/')||r.startsWith('/chat')||r==='/favorites'||r==='/about')){
-  main.insertAdjacentHTML('afterend',`<nav class="dock" aria-label="Navegação principal">${[['/','Início'],['/favorites','Favoritos'],[current&&current.role!=='admin'?'/chat':'/login','Chat'],['/about','Segurança'],[current?dashboard():'/login','Minha área']].filter(x=>current?.role!=='admin'||x[1]!=='Chat').map(([url,label])=>`<a href="#${url}" class="${r===url?'selected':''}">${label}</a>`).join('')}</nav>`)
+ if(main&&(r==='/account'||r==='/'||r.startsWith('/profile/')||r.startsWith('/chat')||r==='/favorites'||r==='/about')){
+  main.insertAdjacentHTML('afterend',`<nav class="dock" aria-label="Navegação principal">${mobileNav(r)}</nav>`)
  }
  if(r.startsWith('/profile/'))loadRatings(r.split('/')[2]).catch(e=>toast(e.message))
  if(r.startsWith('/admin/review/'))loadRatings(r.split('/')[3],true).catch(e=>toast(e.message))
@@ -186,7 +203,9 @@ function render(){
  cleanupSocial?.();
  let r=route();
  if(!r.startsWith('/register/admin'))adminInvite='';
- if(r==='/chat'||r.startsWith('/chat/')||r==='/stories'){
+ if(r==='/account'&&current?.role==='client'){
+  root.innerHTML=publicPage(`<section class="box auth stack"><span class="eyebrow">Minha área</span><h2>${esc(current.name)}</h2><a class="btn" href="#/chat">Minhas conversas</a><a class="btn secondary" href="#/favorites">Meus favoritos</a><button class="btn secondary" data-action="logout">Sair</button></section>`)
+ }else if(r==='/chat'||r.startsWith('/chat/')||r==='/stories'){
    if(!current||current.role==='admin'){go('/login');return}
    root.innerHTML=publicPage('<section class="section" id="social"></section>')
  }else if(r.startsWith('/admin')){if(current?.role!=='admin'){go('/login');return}root.innerHTML=admin()}else if(r.startsWith('/professional')){if(current?.role!=='professional'){go('/login');return}root.innerHTML=professional()}else if(r.startsWith('/profile/'))root.innerHTML=profile(r.split('/')[2]);else if(r==='/register'||r.startsWith('/register/admin'))root.innerHTML=registration();else if(['/login','/forgot','/reset'].includes(r))root.innerHTML=auth(r.slice(1));else if(r==='/favorites'){if(!current){go('/login');return}let list=approved().filter(fav);root.innerHTML=publicPage(`<section class="section"><h2>Meus favoritos</h2><p>Seus talentos salvos.</p><div class="spaced">${list.length?`<div class="listings">${list.map(card).join('')}</div>`:'<div class="box empty">Ainda não há favoritos. <a href="#/">Explorar perfis</a></div>'}</div></section>`)}else if(r==='/about')root.innerHTML=publicPage('<section class="section stack"><h2>Sobre a Privacy Fly</h2><p>A Privacy Fly é um diretório para divulgação de portfólios de serviços profissionais lícitos. O conteúdo é sujeito a revisão. Não é permitido publicar conteúdo sexual explícito, dados de terceiros sem autorização, ofertas ilícitas, exploração ou perfis de menores.</p><h3>Privacidade</h3><p>As informações de conta são restritas ao titular e à administração autorizada. A versão pública mostra apenas informações de portfólio aprovadas.</p></section>');else root.innerHTML=home();

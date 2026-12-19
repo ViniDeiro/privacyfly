@@ -17,7 +17,42 @@ export function activeStories(rows,profiles,live,now=Date.now()){
  })
 }
 
+const trials=new Map()
+export function demoReply(message){
+ const text=message.toLowerCase()
+ if(/horário|agenda|disponível|amanhã/.test(text))return 'Este perfil é de teste e não faz agendamentos. Em uma conversa real, a profissional pode combinar os horários com você.'
+ if(/preço|valor|quanto/.test(text))return 'Este perfil é ilustrativo. Para consultar valores, abra um perfil real e toque em Conversar.'
+ return 'Sua mensagem de teste apareceu aqui! Em uma conversa real, a profissional recebe a mensagem e responde pelo próprio site.'
+}
+function trialChat(pane,p,me,esc){
+ const key=me+'/'+p.user_id
+ const log=trials.get(key)||[]
+ trials.set(key,log)
+ pane.innerHTML=`<a href="#/chat">‹ Todas as conversas</a>
+ <div class="contact"><img src="${esc(p.photo)}" alt=""><div><strong>${esc(p.name)}</strong><small>Demonstração · respostas automáticas</small></div></div>
+ <p class="trial-note">Só você vê este teste. As mensagens somem ao recarregar a página.</p>
+ <div class="chatlog" role="log"></div>
+ <form><input aria-label="Mensagem de teste" placeholder="Escreva uma mensagem…" maxlength="2000" required autocomplete="off"><button class="btn">Enviar</button></form>`
+ const form=pane.querySelector('form'),input=form.querySelector('input'),area=pane.querySelector('.chatlog')
+ function draw(){
+  area.innerHTML='<div class="bubble">Olá! Este é um chat de demonstração. Escreva algo para testar.</div>'+log.map(m=>`<div class="bubble sent">${esc(m.body)}<small>${stamp(m.date)}</small></div><div class="bubble">${esc(demoReply(m.body))}<small>Resposta automática</small></div>`).join('')
+  area.scrollTop=area.scrollHeight
+ }
+ draw()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  e.stopPropagation()
+  const body=input.value.trim()
+  if(!body)return
+  log.push({body,date:Date.now()})
+  if(log.length>50)log.shift()
+  input.value=''
+  draw()
+  input.focus()
+ }
+}
 export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toast,users}){
+ if(!current)trials.clear()
  const box=root.querySelector('#social'), profiles=approved(), me=current?.id
  const professional=current?.role==='professional'
  const post=data=>({method:'POST',body:JSON.stringify(data)})
@@ -32,6 +67,20 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
   const peer=r.split('/')[2]
   box.innerHTML='<h2>Conversas</h2><div class="box inbox">Carregando…</div>'
   const pane=box.querySelector('.inbox')
+  const demo=profiles.find(p=>p.sample&&p.user_id===peer)
+  if(!professional&&demo){
+   trialChat(pane,demo,me,esc)
+   return
+  }
+  if(!professional&&!peer){
+   const examples=profiles.filter(p=>p.sample)
+   const real=profiles.filter(p=>!p.sample)
+   const link=p=>`<a class="contact" href="#/chat/${esc(p.user_id)}">${p.photo?`<img src="${esc(mediaURL(p.photo))}" alt="">`:''}<div><strong>${esc(p.name)}</strong><small>${p.sample?'Resposta automática':esc(p.city)}</small></div><span>${p.sample?'Testar':'Conversar'}</span></a>`
+   const used=examples.filter(p=>trials.has(me+'/'+p.user_id))
+   pane.insertAdjacentHTML('afterend',`<section class="chat-start box"><h3>Nova conversa</h3>
+    ${real.length?real.slice(0,4).map(link).join('')+'<a href="#/">Ver todos os perfis</a>':'<p>Ainda não há profissionais disponíveis para conversar.</p>'}
+    ${examples.length?`<h3>Testar o chat</h3><p>Conversa de demonstração, sem envio para outra pessoa.</p>${(used.length?used:examples.slice(0,1)).map(link).join('')}`:''}</section>`)
+  }
   const inbox=()=>live?rpc('chat_inbox'):Array.from(new Set(read('messages').reverse()
    .filter(m=>[m.sender,m.recipient].includes(me)).map(m=>m.sender===me?m.recipient:m.sender)))
    .flatMap(id=>{
@@ -63,7 +112,7 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
      if(stopped)return
      if(!peer){
       pane.innerHTML=list.map(m=>`<a href="#/chat/${esc(m.peer)}"><strong>${esc(m.display_name)}</strong> · ${stamp(m.created_at)}<div>${esc(m.body)}</div></a>`).join('')||
-       (professional?'Quando um cliente escrever, a conversa aparecerá aqui.':'Abra um perfil e toque em Conversar. <a href="#/">Explorar perfis</a>')
+       (professional?'Quando um cliente escrever, a conversa aparecerá aqui.':'Suas conversas aparecerão aqui após o primeiro envio.')
       return
      }
      const name=professional?list.find(m=>m.peer===peer)?.display_name:profiles.find(p=>!p.sample&&p.user_id===peer)?.name
@@ -172,7 +221,7 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
     d.classList.toggle('example',!!s.p.sample)
     d.innerHTML=`<div class="story-track" aria-hidden="true">${group.map((_,n)=>`<span class="${n<i?'done':n===i?'playing':''}"></span>`).join('')}</div><div><a href="#/profile/${esc(s.p.id)}">${esc(s.p.name)}${s.p.sample?' · Demo':''}</a> ${i+1}/${group.length}<button aria-label="Fechar">×</button></div>
      ${s.media.type==='video'?`<video controls autoplay playsinline src="${esc(mediaURL(s.url))}"></video>`:preview(s.media)}
-     <div><button ${i?'':'disabled'}>‹ Anterior</button>${s.p.sample?'Demonstração':s.p===mine?'<button class="remove">Excluir</button>':current?.role==='client'?`<a href="#/chat/${esc(s.p.user_id)}">Conversar</a>`:''}<button>Próximo ›</button></div>`
+     <div><button ${i?'':'disabled'}>‹ Anterior</button>${s.p.sample?(current?.role==='client'?`<a href="#/chat/${s.p.user_id}">Testar chat</a>`:'Demonstração'):s.p===mine?'<button class="remove">Excluir</button>':current?.role==='client'?`<a href="#/chat/${esc(s.p.user_id)}">Conversar</a>`:''}<button>Próximo ›</button></div>`
     d.querySelector('button').onclick=()=>d.close()
     d.querySelector('div:last-child button').onclick=()=>show(i-1)
     d.lastElementChild.lastElementChild.onclick=()=>show(i+1)

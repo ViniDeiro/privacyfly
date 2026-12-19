@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {conversation,activeStories} from '../public/social.mjs'
+import {conversation,activeStories,demoReply} from '../public/social.mjs'
+
+test('respostas de teste não confirmam preços ou agendamentos',()=>{
+ assert.match(demoReply('tem horário amanhã?'),/não faz agendamentos/)
+ assert.match(demoReply('Qual o valor?'),/perfil real/)
+ assert.match(demoReply('olá'),/teste/)
+})
 
 test('chat seleciona só o par e traz as mais recentes primeiro',()=>{
  const rows=[['a','b'],['b','c'],['b','a'],['a','c']].map(([sender,recipient],id)=>({sender,recipient,id}))
