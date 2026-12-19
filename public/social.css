@@ -19,3 +19,17 @@
 .inbox form{display:flex;gap:8px}
 .inbox input{flex:1;min-width:0}
 @media(max-width:720px){.pf-header .nav .actions{display:flex;flex-wrap:wrap;gap:5px}.pf-header .actions .btn{padding:8px;font-size:13px}.profile-details{min-width:0}}
+.auth.signup{max-width:560px;margin:32px auto;padding:clamp(18px,4vw,36px)}
+.signup form{margin:20px 0 14px;gap:14px;grid-template-columns:minmax(0,1fr)}
+.account-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0;border:0;margin:0 0 6px;min-width:0}
+.account-choice{border:1px solid var(--line);border-radius:15px;position:relative;padding:16px;display:grid;gap:10px;cursor:pointer;color:var(--ink)}
+.account-choice:hover,.account-choice:has(:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.account-choice:has(:checked){box-shadow:inset 0 0 0 1px var(--accent)}
+.account-choice:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.account-choice svg,.signup-login a{color:var(--accent)}
+.signup .account-choice input[type=radio]{position:absolute;right:14px;top:16px;width:17px;height:17px;min-height:0;padding:0;margin:0;accent-color:var(--accent);appearance:auto}
+.account-choice strong{font-size:16px}
+.account-choice small{display:block;font-size:13px;line-height:1.4;margin-top:4px;font-weight:400}
+.signup-login{text-align:center;font-size:14px}
+.signup-login a{font-weight:700;text-decoration:underline}
+@media(max-width:540px){.account-choices{grid-template-columns:1fr}.account-choice{grid-template-columns:24px 1fr;align-items:center;padding:12px 40px 12px 12px}.auth.signup{margin:16px auto}.signup .field input{font-size:16px}}
