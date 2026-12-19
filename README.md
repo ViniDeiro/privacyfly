@@ -42,6 +42,14 @@ O projeto configurado em `public/config.js` já recebeu os dois scripts. Não os
 - Após revisão de segurança, adicione CSP, monitoramento, limites de requisições, auditoria, termos e política de privacidade revisados.
 - Confirme consentimento e direitos autorais de portfólio e proíba conteúdo ilícito/sexual explícito.
 
+## Administração e moderação
+
+Aplique `supabase/moderation.sql` uma única vez após as migrações anteriores, em transação. O projeto atual já recebeu essa migração. O painel em `#/admin` usa a função da conta autenticada. Receitas e despesas vêm dos lançamentos manuais no financeiro, com data de Brasília. Não há integração com cobranças.
+
+Contas de cliente entram direto. A profissional completa os dados antes da revisão e só aparece no catálogo após aprovação. O bloqueio impede o uso da conta. A suspensão limita o envio de mensagens e termina pelo relógio do banco. Avisos aparecem no site até serem reconhecidos.
+
+A consulta de conversas registra administrador, participantes, data e justificativa. A retirada de uma mensagem substitui seu conteúdo no chat público dos participantes e mantém o original no histórico restrito. A exclusão de conta é lógica, remove o perfil, favoritos, avaliações e progresso, anonimiza o registro da aplicação e impede reativação pelo painel. O registro no Auth, arquivos, mensagens e histórico administrativo são preservados. Defina prazos de retenção e processos de eliminação definitiva antes de operar com dados sensíveis.
+
 ## Catálogo e avaliações
 
 Após os scripts de base, aplique `supabase/directory.sql` uma vez em novos projetos. O banco atual já recebeu essa migração. A área administrativa de revisão do perfil permite marcar um vídeo como revisado e publicar ou ocultar comentários. A marca indica revisão humana do vídeo, sem comprovar identidade. O indicador de atividade usa os últimos dois minutos. Cada cliente pode avaliar uma vez por perfil após uma conversa com resposta.

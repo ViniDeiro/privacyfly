@@ -32,7 +32,7 @@ function trialChat(pane,p,me,esc){
  <div class="contact"><img src="${esc(p.photo)}" alt=""><div><strong>${esc(p.name)}</strong><small>Demonstração · respostas automáticas</small></div></div>
  <p class="trial-note">Só você vê este teste. As mensagens somem ao recarregar a página.</p>
  <div class="chatlog" role="log"></div>
- <form><input aria-label="Mensagem de teste" placeholder="Escreva uma mensagem…" maxlength="2000" required autocomplete="off"><button class="btn">Enviar</button></form>`
+ <form class="trial"><input aria-label="Mensagem de teste" placeholder="Escreva uma mensagem…" maxlength="2000" required autocomplete="off"><button class="btn">Enviar</button></form>`
  const form=pane.querySelector('form'),input=form.querySelector('input'),area=pane.querySelector('.chatlog')
  function draw(){
   area.innerHTML='<div class="bubble">Olá! Este é um chat de demonstração. Escreva algo para testar.</div>'+log.map(m=>`<div class="bubble sent">${esc(m.body)}<small>${stamp(m.date)}</small></div><div class="bubble">${esc(demoReply(m.body))}<small>Resposta automática</small></div>`).join('')
@@ -95,9 +95,10 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
    const page=await history(older)
    if(stopped)return
    const before=messages.size
+   const changed=page.some(m=>messages.get(m.id)?.body!==m.body)
    page.forEach(m=>messages.set(m.id,m))
    if(!before||older)previous.hidden=page.length<50
-   if(messages.size===before)return
+   if(!changed)return
    const height=log.scrollHeight, bottom=height-log.scrollTop-log.clientHeight<70
    const rows=[...messages.values()].sort((a,b)=>a.id-b.id)
    previous.value=rows[0].id
@@ -119,7 +120,7 @@ export function mountSocial({root,r,current,live,rest,approved,mediaURL,esc,toas
      if(!name){pane.textContent='Conversa indisponível.';return}
      pane.innerHTML=`<a href="#/chat">‹ Todas as conversas</a><h3>${esc(name)}</h3>
       <button hidden class="earlier">Mensagens anteriores</button>
-      <div class="chatlog" role="log">Envie uma mensagem para começar.</div>
+      <small>Conversas ficam salvas e podem ser consultadas pela equipe para apurar incidentes. <a href="#/about">Saiba mais</a></small><div class="chatlog" role="log">Envie uma mensagem para começar.</div>
       <form><input aria-label="Mensagem" placeholder="Escreva uma mensagem…" maxlength="2000" required autocomplete="off"><button class="btn">Enviar</button></form>`
      log=pane.querySelector('.chatlog')
      previous=pane.querySelector('.earlier')
